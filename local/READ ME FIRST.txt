@@ -1,0 +1,13 @@
+HillTOP platform - private local mode (needed for Google sign-in)
+
+1. Double-click the starter for your computer:
+     Mac:     "Start HillTOP (Mac).command"   (first time: right-click > Open, then Open again)
+     Windows: "Start HillTOP (Windows).bat"
+2. Your browser opens http://localhost:8080. Keep the small black window open while you use it.
+   Nothing is put online: only your own computer can open this address.
+3. Email + password sign-in works right away. "Continue with Google" works once the
+   Google Client ID is built in (or pasted under Users & Audit Log > Settings).
+
+Google Cloud setting: in your OAuth client, "Authorized JavaScript origins" must include
+   http://localhost:8080   and   http://localhost
+Mac note: if it asks to install "command line developer tools", click Install, then run the starter again.
