@@ -397,6 +397,9 @@ const KEY = "hilltop_platform_v1";
 const SF_PER_AC = 43560;
 /* Paste your Google OAuth Client ID here so Google sign-in is on for every visitor (ends in .apps.googleusercontent.com). */
 const GOOGLE_CLIENT_ID = "844911126151-8r2fo03b8k564gdf54bsio5106kd0pcm.apps.googleusercontent.com";
+/* Sign-in is off (Dec 21 2026, Legacy asked for no authentication). Set to false to bring the sign-in screen back. */
+const OPEN_ACCESS = true;
+const OPEN_USER = {email:"Open access (no sign-in)", role:"admin"};
 const ROLES = {
   admin:{label:"Administrator"}, analyst:{label:"Analyst / Editor"}, consultant:{label:"Consultant"},
   partner:{label:"Viewer — Partner/Investor"}, city:{label:"Viewer — City"}
@@ -658,8 +661,9 @@ function renderNDA(u){
   $("#agree").onclick=()=>{ u.nda=new Date().toISOString(); log("NDA_ACK",u.email); boot(); };
   $("#decline").onclick=signOut;
 }
-function signOut(reason){ log("SIGN_OUT", reason||""); S.session=null; save(); location.hash=""; renderLanding(reason==="timeout"?"Your session timed out after inactivity.":""); }
-setInterval(()=>{ if(S.session && Date.now()-S.session.last > S.settings.timeoutMin*60000) signOut("timeout"); }, 30000);
+function signOut(reason){ if(OPEN_ACCESS){ openSession(); return boot(); } log("SIGN_OUT", reason||""); S.session=null; save(); location.hash=""; renderLanding(reason==="timeout"?"Your session timed out after inactivity.":""); }
+function openSession(){ S.session = {email:OPEN_USER.email, role:OPEN_USER.role, at:Date.now(), last:Date.now(), via:"open"}; save(); }
+setInterval(()=>{ if(!OPEN_ACCESS && S.session && Date.now()-S.session.last > S.settings.timeoutMin*60000) signOut("timeout"); }, 30000);
 ["click","keydown"].forEach(ev=>document.addEventListener(ev,()=>{ if(S.session){ S.session.last=Date.now(); } }, true));
 
 /* ---------- shell ---------- */
@@ -678,10 +682,10 @@ function boot(){
     return vis.length?`<div class="ng">${g}</div>`+vis.map(i=>`<a href="#${i[0]}" data-r="${i[0]}">${i[1]}</a>`).join(""):"" }).join("")}</nav>
   <div class="who"><div>${esc(S.session.email)}</div><span class="badge">${ROLES[r].label}</span>
   ${r==="admin"?`<label class="sm">View as <select id="viewas">${Object.keys(ROLES).map(k=>`<option value="${k}" ${k===r?"selected":""}>${ROLES[k].label}</option>`).join("")}</select></label>`:""}
-  <button class="btn sm ghost" id="out">Sign out</button></div></aside>
+  ${OPEN_ACCESS?`<div class="fine">Open access: no sign-in needed</div>`:`<button class="btn sm ghost" id="out">Sign out</button>`}</div></aside>
   <main id="main"></main>
   <footer class="foot">© ${new Date().getFullYear()} Legacy Asset Developers LLC · Confidential Underwriting Platform · Role-Based Access Control · Ground Review Commercial Master Model • Underwriting Baseline</footer>`;
-  $("#out").onclick=()=>signOut();
+  if($("#out")) $("#out").onclick=()=>signOut();
   const va=$("#viewas"); if(va) va.onchange=()=>{ S.session.viewAs = va.value; S.session.role = va.value; S.session.realRole="admin"; log("VIEW_AS",va.value); boot(); };
   if(S.session.realRole==="admin" && r!=="admin"){ $("#side .who").insertAdjacentHTML("beforeend",`<button class="btn sm" id="back">Return to Administrator</button>`); $("#back").onclick=()=>{S.session.role="admin"; delete S.session.realRole; boot();}; }
   route();
@@ -711,7 +715,7 @@ function head(title, desc, actions){
   return `<header class="ph"><div><h1>${title}</h1>${desc?`<p>${desc}</p>`:""}</div><div class="acts">${actions||""}${canExp?`<button class="btn ghost" data-print>Export PDF</button>`:""}</div></header>`;
 }
 function ruleBanner(){
-  return `<div class="rule"><b>Scope rule.</b> Never treat 267k, 350k and 500k SF as the same figure: they are the near-term retail program, the broader market opportunity and the long-term entitlement ceiling. Phasing is tied to residential delivery (${n0(av("A-040"))} on-site units, ${tag("A-040")}), tenant pre-leasing and absorption.</div>`;
+  return `<div class="rule"><b>Scope rule.</b> Never treat 267k, 350k and 500k SF as the same figure: they are the near-term retail program, the broader market opportunity and the long-term entitlement ceiling. Market-supported retail today is ${n0(av("A-110"))} SF (Hoffman base, ${n0(av("A-111"))}–${n0(av("A-112"))} SF range), well below the 267k program. Phasing is tied to residential delivery (${n0(av("A-103"))}-unit working program per the Dec 6 Scope of Work, ${tag(["A-103","A-110"])}), tenant pre-leasing and absorption.</div>`;
 }
 
 /* ---------- pages ---------- */
@@ -741,15 +745,20 @@ PAGES.dashboard = function(){
   return head("Executive Decision Dashboard","One controlled source of truth for HillTOP market, program and underwriting figures. Every figure links to its assumptions-register entry.") + ruleBanner() + `
    <section><h2>Site & program</h2><div class="kpis">
     ${kpi("Surveyed gross site", n2(av("A-001"))+" ac", "Civil net up to "+n1(av("A-005"))+" ac · net saleable "+n1(av("A-006"))+" ac", ["A-001","A-005","A-006"])}
-    ${kpi("Near-term retail program", n0(av("A-020"))+" SF", "Not the market opportunity or the entitlement ceiling", ["A-020"])}
-    ${kpi("Residential baseline", n0(av("A-040"))+" units", "Conflicts with ~2,500 (RFP) and 1,000 (advisory)", ["A-040"])}
-    ${kpi("Consultant market study", consultantRows? n0(consultantRows)+" rows loaded":"Not yet delivered", consultantRows?"See Baseline vs. Consultant":"Tasks 1-3 package will populate FR-30 to FR-42", [], consultantRows?"CONSULTANT INPUT":"AWAITING DELIVERABLE")}
+    ${kpi("Market-supported retail today", n0(av("A-110"))+" SF", `Hoffman base (${n0(av("A-111"))}–${n0(av("A-112"))} SF range) · spec program ${n0(av("A-020"))} SF is <b class="badc">${n0(av("A-020")-av("A-110"))} SF above</b>`, ["A-110","A-111","A-112","A-020"])}
+    ${kpi("Residential working program", n0(av("A-103"))+" units", `Dec 6 Scope of Work · earlier platform baseline ${n0(av("A-040"))}; CEQA envelope ${n0(av("A-042"))}`, ["A-103","A-040","A-042"])}
+    ${kpi("Market study figures", n0(EVIDENCE_COUNT())+" evidence figures", consultantRows? n0(consultantRows)+" consultant rows also loaded":"Esri, Hoffman, Kosmont, HVS · consultant Tasks 1-3 still to come", [], consultantRows?"CONSULTANT INPUT":"EARLY EVIDENCE")}
    </div></section>
-   <section><h2>New market evidence vs. spec (Dec 19 Drive data) · <a href="#evidence" class="sm">details</a></h2><div class="kpis">
-    ${kpi("Supportable retail (Hoffman base)", n0(av("A-110"))+" SF", `Spec near-term program ${n0(av("A-020"))} SF · <b class="badc">${n0(av("A-020")-av("A-110"))} SF gap</b>`, ["A-110","A-020"])}
-    ${kpi("Residential (Dec 6 Scope of Work)", n0(av("A-103"))+" DU", `Platform baseline ${n0(av("A-040"))} · <b class="badc">+${n0(av("A-103")-av("A-040"))}</b>`, ["A-103","A-040"])}
+   <section><h2>Market intelligence (Dec 19 Drive data) · <a href="#evidence" class="sm">details</a></h2><div class="kpis">
+    ${kpi("10-min retail & F&B spending", usdM(av("A-117"))+"/yr", `Esri, 9 categories · spec says ${usdM(av("A-031"))} (<b class="badc">${n0((av("A-031")-av("A-117"))/av("A-117")*100)}% higher</b>)`, ["A-117","A-031"])}
+    ${kpi("Existing hotel rooms in Menifee", n0(av("A-151")), `Kosmont 2020 incl. Fairfield Inn · spec says ${n0(av("A-032"))}`, ["A-151","A-032"])}
     ${kpi("Hotel rooms Menifee can add", "125–"+n0(av("A-150")), "Kosmont 2020, near term · spec 120 keys <b class=\"good\">consistent</b>", ["A-150"])}
     ${kpi("Highest nearby arterial ADT", n0(av("A-141")), `Spec assumes ${n0(av("A-035"))}-38,000 · counts mostly 2002-2009`, ["A-141","A-035"])}
+   </div><div class="kpis">
+    ${kpi("Population, 5 / 10 / 20-min drive", n0(av("A-120"))+" / "+n0(av("A-121")/1000)+"k / "+n0(av("A-122")/1000)+"k", "Esri 2026 · matches spec", ["A-120","A-121","A-122"])}
+    ${kpi("Median HH income, 10-min", usd(av("A-124")), `5-min ${usd(av("A-123"))} · 20-min ${usd(av("A-125"))}`, ["A-123","A-124","A-125"])}
+    ${kpi("Grocery supportable (Hoffman base)", n0(retailCalc("Base")[0].sf)+" SF", "Spec superpad 35-38k SF needs the High case", ["A-110"], "CALCULATED")}
+    ${kpi("Hotel ADR at stabilization (HVS comps)", "$"+n0((av("A-153")+av("A-155"))/2), `Spec target $${n0(av("A-034"))} · occupancy ${pct(av("A-154"))}–${pct(av("A-152"))}`, ["A-153","A-155","A-034"])}
    </div></section>` + fin + `
    <section><h2>Owner decisions the study must support</h2><ol class="dec">
    <li>What development program is supportable, and at what scale?</li><li>Which uses and parcels offer the strongest economic outcomes?</li><li>What should be built first, held, sold or joint-ventured?</li><li>What long-term entitlement capacity should be preserved?</li><li>What infrastructure and public funding opportunities warrant specialist evaluation?</li></ol>
@@ -765,15 +774,15 @@ PAGES.commercial = function(){
   <div class="alert bad"><b>Differs from new evidence.</b> Hoffman's Step 11 retail model (Dec 19 Drive data) supports <b>${n0(av("A-110"))} SF</b> in its base case (${n0(av("A-111"))} low, ${n0(av("A-112"))} high) from Esri resident spending, against the ${n0(gla)} SF program below. ${tag(["A-110","A-020"])} <a href="#evidence">See Market Evidence vs. Spec</a>.</div>
   <div class="kpis">
    ${kpi("Near-Term Modeled Retail GLA", n0(gla)+" SF", "Modeled near-term program", ["A-020"], "GROUND REVIEW / MODEL YIELD")}
-   ${kpi("Long-Term Entitlement Ceiling", n0(av("A-025")/1000)+"k–"+n0(av("A-026")/1000)+"k+ SF", "Entitlement flexibility only", ["A-025","A-026"])}
+   ${kpi("Market-Supported Retail Today", n0(av("A-110"))+" SF", `Hoffman base · ${n0(av("A-111"))} low – ${n0(av("A-112"))} high`, ["A-110","A-111","A-112"])}
    ${kpi("Total Annual Base Rent", usdM(rent)+"/yr", `Weighted $${n2(av("A-023"))}/SF/yr · $${n2(av("A-023")/12)}/SF/mo across ${n0(cat)} SF`, ["A-022","A-023","A-021"], "GROUND REVIEW / MODEL YIELD")}
    ${kpi("Actionable Menifee Retail Leakage", "$"+n1(av("A-027")/1e6)+"M", "of $"+n2(av("A-028")/1e9)+"B 2025 total", ["A-027","A-028"])}
   </div>
   <div class="grid2">
    <div class="card"><h3>Scope hierarchy & buildout distinctions</h3>
-    <div class="tiers"><div class="tier t1"><b>1 · Near-Term Retail Program</b><span>~267,000 SF</span></div>
+    <div class="tiers"><div class="tier t1" style="background:#e6f0e8"><b>0 · Market-Supported Today (Hoffman)</b><span>~${n0(av("A-110")/1000)}k SF (${n0(av("A-111")/1000)}k–${n0(av("A-112")/1000)}k)</span></div><div class="tier t1"><b>1 · Near-Term Retail Program</b><span>~267,000 SF</span></div>
     <div class="tier t2"><b>2 · Broader Market Opportunity</b><span>~350,000 SF (347k–352k)</span></div>
-    <div class="tier t3"><b>3 · Entitlement Flexibility</b><span>455k–500k+ SF</span></div></div>${tag(["A-020","A-024","A-025"])}</div>
+    <div class="tier t3"><b>3 · Entitlement Flexibility</b><span>455k–500k+ SF</span></div></div>${tag(["A-110","A-020","A-024","A-025"])}<p class="fine">Tiers 1-3 are program and entitlement figures. Only tier 0 is backed by a demand model so far; Task 1 will add daytime-worker, hotel-guest and I-215 pass-through demand.</p></div>
    <div class="card"><h3>Additional commercial uses (outside retail GLA)</h3>
     ${table([{h:"Use",k:"u"},{h:"SF",k:"sf",num:1},{h:"Rent",k:"r"}],[{u:"Creative Office",sf:n0(av("A-029")),r:"$30–$45/SF/yr"},{u:"Small Manufacturing & Showroom",sf:n0(av("A-030")),r:"—"}],{foot:{u:"<b>Total</b>",sf:"<b>"+n0(av("A-029")+av("A-030"))+"</b>"},export:false})}${tag(["A-029","A-030"])}</div>
   </div>
@@ -784,7 +793,12 @@ PAGES.commercial = function(){
   <p class="fine">The SRS names these categories but does not list their SF or rents. Import a ProgramLine CSV with <code>use</code> = category name, <code>sf</code> and <code>rent</code> ($/SF/mo) to fill this table and the charts below.</p>
   <div class="grid2"><div class="card"><h3>Square footage distribution by category (FR-16)</h3>${bars(charted.map(r=>({label:r.c,value:Number(r._p.sf)})),{fmt:v=>n0(v)+" SF"})}</div>
   <div class="card"><h3>Annual base rent contribution by category, $ thousands (FR-17)</h3>${bars(charted.filter(r=>r._p.rent).map(r=>({label:r.c,value:r._p.sf*r._p.rent*12/1000,color:"var(--accent2)"})),{fmt:v=>"$"+n0(v)+"k"})}</div></div>
-  <div class="srcfoot">Ground Review Commercial Master Model • Underwriting Baseline</div>`;
+  ${(()=>{ const L=retailCalc("Low"),Bs=retailCalc("Base"),H=retailCalc("High"), t=a=>a.reduce((s,x)=>s+x.sf,0);
+    return table([{h:"Category (Hoffman)",k:"c"},{h:"Low SF",k:"l",num:1},{h:"Base SF",k:"b",num:1},{h:"High SF",k:"h",num:1},{h:"Phase 1 target SF",k:"t",num:1},{h:"Sales $/SF",k:"p",num:1}],
+      Bs.map((x,i)=>({c:x.c,l:n0(L[i].sf),b:n0(x.sf),h:n0(H[i].sf),t:n0(x.target),p:"$"+n0(x.psf)})),
+      {title:"Market-supported retail SF by category (Hoffman Step 11, Esri 2026 resident demand)", id:"hcat", foot:{c:"<b>Total</b>",l:"<b>"+n0(t(L))+"</b>",b:"<b>"+n0(t(Bs))+"</b>",h:"<b>"+n0(t(H))+"</b>",t:"<b>"+n0(Bs.reduce((s,x)=>s+x.target,0))+"</b>"}})
+    + `<div class="card"><h3>Market-supported SF by category, base case</h3>${bars(Bs.map(x=>({label:x.c,value:x.sf})),{fmt:v=>n0(v)+" SF"})}<p class="fine">Hoffman's categories differ from the Ground Review categories above, so they are shown separately. Full model with capture rates: <a href="#evidence">Market Evidence vs. Spec</a>.</p></div>`; })()}
+  <div class="srcfoot">Ground Review Commercial Master Model • Hoffman Step 11 • Underwriting Baseline</div>`;
 };
 
 PAGES.parcels = function(){
@@ -876,7 +890,26 @@ PAGES.infrastructure = function(){
 };
 
 
-const EVIDENCE_FOR = {"FR-30":"Esri 5/10/20-min drive-time rings, traffic counts","FR-31":"Esri 2026 / 2031 demographics","FR-32":"Esri spending potential by category (residents only)","FR-35":"Hoffman Step 11 supportable SF by category","FR-36":"Kosmont 2020, HVS Murrieta 2022, HVS Lake Elsinore 2024","FR-34":"Dec 6 Scope of Work 2,500-unit working program"};
+const EVIDENCE_FOR = {"FR-37":"Esri daytime workers and businesses","FR-30":"Esri 5/10/20-min drive-time rings, traffic counts","FR-31":"Esri 2026 / 2031 demographics","FR-32":"Esri spending potential by category (residents only)","FR-35":"Hoffman Step 11 supportable SF by category","FR-36":"Kosmont 2020, HVS Murrieta 2022, HVS Lake Elsinore 2024","FR-34":"Dec 6 Scope of Work 2,500-unit working program"};
+/* Early-evidence figures shown inside each Market Study module (read-only, from the register and HT_BASE.evidence). */
+function evidenceRows(fr){
+  const E=B.evidence, R=(metric,value,unit,source,ids)=>({metric,value,unit,source,ids});
+  const ring=(m,i)=>E.demographics.find(r=>r[0]===m)[i];
+  if(fr==="FR-30") return [["Population 2026",0],["Households 2026",0],["Median household income 2026",1]].flatMap(([m,money])=>[1,2,3].map(i=>R(m+", "+["5","10","20"][i-1]+"-min drive",ring(m,i),money?"$":m.startsWith("Pop")?"persons":"households","Esri 2026",i===1&&m.startsWith("Pop")?["A-120"]:[])))
+    .concat(E.traffic.map(t=>R("Traffic: "+t[1]+(t[2]?" at "+t[2]:"")+" ("+t[3]+")",t[4],"ADT","Esri / Kalibrate, "+n2(t[0])+" mi",[])));
+  if(fr==="FR-31") return E.demographics.flatMap(r=>[["5-min",1],["10-min",2],["20-min",3],["Menifee City",4]].filter(([,i])=>r[i]!=null).map(([g,i])=>R(r[0]+" · "+g,r[i],E.demoMoney.includes(r[0])?"$":E.demoFmt[r[0]]==="pct"?"%":"","Esri 2026 / 2031",[])));
+  if(fr==="FR-32") return E.retail.cats.flatMap(([c,dem])=>dem.map((d,i)=>R(c+" · "+E.retail.rings[i],d,"$/yr","Esri resident spending potential",[])))
+    .concat([R("Total, 5-min drive",av("A-116"),"$/yr","Esri",["A-116"]),R("Total, 10-min drive",av("A-117"),"$/yr","Esri (spec says $960M, A-031)",["A-117","A-031"]),R("Total, 20-min drive",av("A-118"),"$/yr","Esri",["A-118"]),R("Actionable Menifee retail leakage",av("A-027"),"$/yr","Ground Review 2025",["A-027"])]);
+  if(fr==="FR-34") return [R("Working residential program",av("A-103"),"DU","Dec 6 Scope of Work",["A-103"]),R("Earlier platform baseline",av("A-040"),"DU","SRS (Nov 26)",["A-040"]),R("Advisory CEQA envelope",av("A-042"),"DU","Master spec Part III",["A-042"]),R("Scenarios to test (Task 2)","1,500 / 2,000 / 2,500","DU","Dec 6 Scope of Work",[])]
+    .concat(["Housing units 2026","Owner-occupied units 2026","Renter-occupied units 2026"].flatMap(m=>[1,2,3].map(i=>R(m+", "+["5","10","20"][i-1]+"-min",ring(m,i),"units","Esri 2026",[]))));
+  if(fr==="FR-35"){ const L=retailCalc("Low"),Bs=retailCalc("Base"),H=retailCalc("High");
+    return Bs.map((x,i)=>R(x.c,Math.round(x.sf),"SF (base)",`Low ${n0(L[i].sf)} · High ${n0(H[i].sf)} · Phase 1 target ${n0(x.target)} · $${n0(x.psf)}/SF sales`,[]))
+      .concat([R("Total supportable, base",av("A-110"),"SF","Hoffman Step 11",["A-110"]),R("Total supportable, low",av("A-111"),"SF","Hoffman Step 11",["A-111"]),R("Total supportable, high",av("A-112"),"SF","Hoffman Step 11",["A-112"]),R("Hoffman Phase 1 target",av("A-113"),"SF","Hoffman Phase1_Backsolve",["A-113"]),R("Spec near-term program (not market-supported)",av("A-020"),"SF","Ground Review",["A-020"])]); }
+  if(fr==="FR-36") return [R("Rooms Menifee can add near term","125 – "+n0(av("A-150")),"rooms","Kosmont 2020",["A-150"]),R("Existing rooms in Menifee",av("A-151"),"rooms","Kosmont 2020 (spec says 173)",["A-151","A-032"]),R("HVS Murrieta stabilized occupancy",pct(av("A-152")),"","HVS 2022, 120 rooms",["A-152"]),R("HVS Murrieta stabilized ADR",av("A-153"),"$/night","HVS 2022",["A-153"]),R("HVS Lake Elsinore stabilized occupancy",pct(av("A-154")),"","HVS 2024, 120 rooms",["A-154"]),R("HVS Lake Elsinore stabilized ADR",av("A-155"),"$/night","HVS 2024",["A-155"]),R("Spec target ADR, 120-key hotel",av("A-034"),"$/night","Master spec Q7.5",["A-034"])];
+  if(fr==="FR-37") return [["Employees (daytime workers)","jobs"],["Businesses","businesses"]].flatMap(([m,u])=>[["5-min",1],["10-min",2],["20-min",3],["Menifee City",4]].map(([g,i])=>R(m+" · "+g,ring(m,i),u,"Esri Business Summary 2026",[])));
+  return [];
+}
+const EVIDENCE_COUNT = () => ["FR-30","FR-31","FR-32","FR-34","FR-35","FR-36","FR-37"].reduce((s,f)=>s+evidenceRows(f).length,0);
 function retailCalc(scn){
   const R = B.evidence.retail;
   return R.cats.map(([c,dem,psf,cap,target])=>{ const caps=cap[scn]; const sales=dem.reduce((s,d,i)=>s+d*caps[i],0); const sf=sales/psf; return {c,dem,psf,caps,sales,sf,target,gap:sf-target,cov:sales/(target*psf),occ:R.occCost[c]}; });
@@ -939,11 +972,14 @@ PAGES.market = function(arg){
     return m.entity.includes("ProgramLine") ? (m.entity.includes("MarketMetric")? pl.concat(mm): pl) : mm;
   };
   if(!sel) return head("Market Study Modules","Modules FR-30 to FR-42 receive the consultant's Task 1-3 data package without code changes. Upload on the Data Import page.") + `
-    <div class="mods">${mods.map(m=>{const n=rowsFor(m).length + (m.fr==="FR-30"?S.gis.length:0), ev=EVIDENCE_FOR[m.fr]; return `<a class="mod ${n?"has":""}" href="#market/${m.fr}"><div class="mfr">${m.fr} · Task ${esc(m.task)}</div><h3>${esc(m.name)}</h3><p>${esc(m.fields)}</p><span class="tag ${n?"cons":"warn"}">${n?n0(n)+" records":"Awaiting consultant deliverable"}</span>${ev?` <span class="tag calc">Early evidence: ${esc(ev)}</span>`:""}</a>`}).join("")}</div>
-    <p class="fine">"Early evidence" means the Dec 19 Drive data (Esri, Hoffman Step 11, hotel studies) already covers part of this module. It is shown on <a href="#evidence">Market Evidence vs. Spec</a> and does not count as the consultant's Task 1-3 deliverable.</p>`;
+    <div class="mods">${mods.map(m=>{const n=rowsFor(m).length + (m.fr==="FR-30"?S.gis.length:0), ev=EVIDENCE_FOR[m.fr]; return `<a class="mod ${n?"has":""}" href="#market/${m.fr}"><div class="mfr">${m.fr} · Task ${esc(m.task)}</div><h3>${esc(m.name)}</h3><p>${esc(m.fields)}</p>${(()=>{const e=evidenceRows(m.fr).length; return `<span class="tag ${n?"cons":e?"calc":"warn"}">${n?n0(n)+" consultant records":e?n0(e)+" evidence figures":"Awaiting consultant deliverable"}</span>`})()}${ev?` <span class="tag calc">Early evidence: ${esc(ev)}</span>`:""}</a>`}).join("")}</div>
+    <p class="fine">"Early evidence" means the Dec 19 Drive data (Esri, Hoffman Step 11, hotel studies) already covers part of this module. It is shown on <a href="#evidence">Market Evidence vs. Spec</a> and does not count as the consultant's Task 1-3 deliverable. Each module lists those figures until the consultant's data replaces them.</p>`;
   const rows = rowsFor(sel);
   let body = "";
   if(EVIDENCE_FOR[sel.fr]) body += `<div class="alert">Early evidence for this module from the Dec 19 Drive data: ${esc(EVIDENCE_FOR[sel.fr])}. <a href="#evidence">Open Market Evidence vs. Spec</a>.</div>`;
+  const ev = evidenceRows(sel.fr);
+  if(ev.length){ const fv=x=>typeof x.value==="number"?(x.unit==="$"||x.unit==="$/yr"||x.unit==="$/night"?usd(x.value):x.unit==="%"?n2(x.value)+"%":Number.isInteger(x.value)?n0(x.value):n2(x.value)):esc(x.value);
+    body += table([{h:"Figure",k:"m"},{h:"Value",k:"v",num:1,raw:1},{h:"Unit",k:"u"},{h:"Source / note",k:"s"},{h:"Register",k:"r",raw:1}], ev.map(x=>({m:x.metric,v:fv(x),u:x.unit,s:x.source,r:x.ids.length?tag(x.ids):"—"})), {title:sel.name+" — early evidence figures (Dec 19 Drive data)", id:"modev"}); }
   if(sel.fr==="FR-30") body += gisMap();
   if(sel.fr==="FR-33" && rows.some(x=>x.lat&&x.long)) body += gisMap(rows);
   if(rows.length){
@@ -951,7 +987,7 @@ PAGES.market = function(arg){
     body += table(keys.map(k=>({h:k,k,num:B.numericFields.includes(k)})), rows.map(x=>Object.assign({},x,{_cls:/TEST/.test(x.status||x.source_id||"")?"testrow":""})), {title:sel.name+" data", id:"mod"});
     const numKey = ["value","sf","rlv","rlv_per_acre","rent","price_floor"].find(k=>rows.some(x=>x[k]!==""&&x[k]!=null&&!isNaN(x[k])));
     if(numKey){ const labKey = ["metric","use","name","apn"].find(k=>rows[0][k]!=null); body += `<div class="card"><h3>${esc(numKey)} by ${esc(labKey)}</h3>${bars(rows.slice(0,25).filter(x=>x[numKey]!=="").map(x=>({label:String(x[labKey]).slice(0,28)+(x.year?" "+x.year:""),value:Number(x[numKey])})),{fmt:v=>n0(v)})}</div>`; }
-  } else body += `<div class="card"><div class="empty">No consultant data for ${esc(sel.fr)} yet. Expected from the ${esc(sel.entity)} template${sel.entity.includes("MarketMetric")?` with <code>module</code> = <code>${esc(sel.fr)}</code>`:""}.</div></div>`;
+  } else if(!ev.length) body += `<div class="card"><div class="empty">No consultant data for ${esc(sel.fr)} yet. Expected from the ${esc(sel.entity)} template${sel.entity.includes("MarketMetric")?` with <code>module</code> = <code>${esc(sel.fr)}</code>`:""}.</div></div>`;
   return head(`${sel.fr} · ${esc(sel.name)}`, esc(sel.fields)+` <a href="#market">← all modules</a>`) + body;
 };
 function gisMap(points){
@@ -1146,7 +1182,8 @@ function loadTestPackage(){
 }
 
 /* ---------- start ---------- */
-if(S.session && S.users.find(u=>u.email===S.session.email&&u.active) && Date.now()-S.session.last < S.settings.timeoutMin*60000) boot(); else { S.session=null; renderLanding(); }
+if(OPEN_ACCESS){ if(!S.session || S.session.via!=="open") openSession(); boot(); }
+else if(S.session && S.users.find(u=>u.email===S.session.email&&u.active) && Date.now()-S.session.last < S.settings.timeoutMin*60000) boot(); else { S.session=null; renderLanding(); }
 window.HT_DEBUG = { blockCalc, solve, get S(){return S;} };
 })();
 </script>
