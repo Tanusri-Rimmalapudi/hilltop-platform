@@ -45,6 +45,7 @@ try { S = Object.assign(fresh(), JSON.parse(localStorage.getItem(KEY)||"null")||
 /* Add any baseline figures that are newer than the saved data (e.g. the Dec 19 Drive download), without touching edited ones. */
 function migrate(){
   const have = new Set((S.assumptions||[]).map(a=>a.id));
+  if(!S._rev20261221){ ["A-003","A-070","A-071"].forEach(id=>{ const b=B.assumptions.find(x=>x[0]===id), s=(S.assumptions||[]).find(x=>x.id===id); if(b&&s){ s.label=b[1]; s.status=b[7]; } }); S._rev20261221=true; }
   B.assumptions.forEach(a=>{ if(!have.has(a[0])) S.assumptions.push({id:a[0],label:a[1],value:a[2],unit:a[3],source_doc:a[4],model:a[5],as_of:a[6],status:a[7],owner:a[8]}); });
 }
 migrate();
@@ -418,9 +419,9 @@ PAGES.parcels = function(){
   const tg=B.parcels.reduce((s,p)=>s+p[4],0), tn=B.parcels.reduce((s,p)=>s+p[5],0);
   const imp = S.imports.Parcel;
   return head("Parcel Development Capacity — 10-Parcel Master","Authoritative parcel schema (master spec §1.6) checked against the county APN & zoning summary.") + `
-  <div class="kpis">${kpi("Gross acres (10 APNs)", n2(tg), "County summary covers 9 APNs / 103.33 ac", ["A-001","A-003"])}${kpi("Civil net acres", n2(tn), "Efficiency "+pct(tn/tg), ["A-005"])}${kpi("EDC share (county)", "71.8%", "74.19 EDC / 29.14 LDR ac", ["A-003"])}${kpi("Net saleable (modeled)", n1(av("A-006"))+" ac", "After slopes, creek, ROW, basins, parks", ["A-006"])}</div>
+  <div class="kpis">${kpi("Gross acres (10 APNs)", n2(tg), "ALTA survey, incl. APN 360-350-023 · confirmed by Legacy Dec 21", ["A-001"])}${kpi("Civil net acres", n2(tn), "Efficiency "+pct(tn/tg), ["A-005"])}${kpi("EDC share (county)", "71.8%", "74.19 EDC / 29.14 LDR ac", ["A-003"])}${kpi("Net saleable (modeled)", n1(av("A-006"))+" ac", "After slopes, creek, ROW, basins, parks", ["A-006"])}</div>
   ${table([{h:"APN",k:"apn"},{h:"Parcel",k:"name"},{h:"Zoning (master spec)",k:"z"},{h:"County summary",k:"zc"},{h:"Gross ac",k:"g",num:1},{h:"Civil net ac",k:"n",num:1},{h:"Efficiency",k:"e",num:1},{h:"Site flags",k:"f"}], rows, {title:"Parcel master", id:"parcels", foot:{apn:"<b>Total</b>",g:"<b>"+n2(tg)+"</b>",n:"<b>"+n2(tn)+"</b>",e:"<b>"+pct(tn/tg)+"</b>"}})}
-  <div class="alert">Verify with the City: exact zoning subcategories (LDR-1/LDR-2, EDC-SG/EDC-CC, RR5), the 011 / 017 acreage split (county shows 38.46 ac combined), the inferred 17.79 ac for APN 007, and whether APN 360-350-023 is in the planning area. The county summary is not an official zoning determination.</div>
+  <div class="alert">Verify with the City: exact zoning subcategories (LDR-1/LDR-2, EDC-SG/EDC-CC, RR5), the 011 / 017 acreage split (county shows 38.46 ac combined) and the inferred 17.79 ac for APN 007. Site area (105.19 ac) and the 10-APN count, including 360-350-023, are confirmed by Legacy. The county summary is not an official zoning determination.</div>
   ${CAN.pricing(r) ? (imp.length ? table(B.templates.Parcel.map(k=>({h:k,k,num:B.numericFields.includes(k)})), imp, {title:"Consultant parcel strategy (FR-38 / FR-41)", id:"pimp"}) : `<div class="card"><h3>Consultant parcel strategy (FR-38 / FR-41)</h3><div class="empty">Awaiting Task 2 parcel package: residual land value, price floors, hold / sell / JV by parcel.</div></div>`) : ""}`;
 };
 
@@ -493,8 +494,8 @@ PAGES.infrastructure = function(){
   const byPh = ["1","2","3","4"].map(p=>({label:"Phase "+p,value:rows.filter(x=>x[2]===p).reduce((s,x)=>s+x[3],0)/1e6}));
   const elig = rows.filter(x=>x[4]==="Eligible").reduce((s,x)=>s+x[3],0);
   return head("Infrastructure & Capital Register","16-item engineered infrastructure register (master spec Table 3.4).") + `
-  <div class="kpis">${kpi("Sum of line items", usdM(tot), "Source states $43.35M and elsewhere $39.6M", ["A-070","A-071"], "CALCULATED")}${kpi("City / CFD eligible", usdM(elig), pct(elig/tot)+" of register", [], "CALCULATED")}${kpi("Phase 1 items", usdM(byPh[0].value*1e6), "Spec: $10.5M-$14.5M minimum unlock backbone", [], "MASTER §3")}${kpi("Funding status", "Not adopted", "CFD / EIFD proceeds: POTENTIAL — requires City validation", [], "REQUIRES VALIDATION")}</div>
-  <div class="alert bad">Reconciliation needed: the 16 line items add to ${usdM(tot)}, but the table heading says $43.35M and other sections say $39.6M. Do not quote a total until the civil engineer's OPCC is in.</div>
+  <div class="kpis">${kpi("Infrastructure total", usdM(av("A-072")), "Sum of the 16 line items · adopted by Legacy Dec 21", ["A-072"])}${kpi("City / CFD eligible", usdM(elig), pct(elig/tot)+" of register", [], "CALCULATED")}${kpi("Phase 1 items", usdM(byPh[0].value*1e6), "Spec: $10.5M-$14.5M minimum unlock backbone", [], "MASTER §3")}${kpi("Funding status", "Not adopted", "CFD / EIFD proceeds: POTENTIAL — requires City validation", [], "REQUIRES VALIDATION")}</div>
+  <div class="alert ok">Total settled: ${usdM(av("A-072"))}, the sum of the 16 line items (Legacy, Dec 21 2026). The $43.35M and $39.6M figures in the spec are superseded.${Math.abs(tot-av("A-072"))>5000?` <b class="badc">Line items now sum to ${usdM(tot)}; check A-072.</b>`:""}</div>
   <div class="grid2"><div class="card"><h3>Cost by phase</h3>${bars(byPh,{fmt:v=>"$"+n2(v)+"M"})}</div>
   <div class="card"><h3>Funding mechanisms named in the advisory</h3><ul><li>CFD bond reimbursement: $8.5M-$12.5M (potential)</li><li>DIF / TUMF / Quimby credits: $2.2M-$2.8M (potential)</li><li>Builder cost-sharing through blue-top / superpad sales</li><li>Optional EIFD (separately priced study)</li></ul><span class="tags"><span class="tag warn">POTENTIAL — REQUIRES PROFESSIONAL / CITY VALIDATION</span></span></div></div>
   ${table([{h:"Code",k:"a"},{h:"Improvement",k:"b"},{h:"Phase",k:"c"},{h:"Est. cost",k:"d",num:1},{h:"City / CFD",k:"e"}], rows.map(x=>({a:x[0],b:x[1],c:x[2],d:usd(x[3]),e:x[4]})), {title:"Register", id:"infra", foot:{b:"<b>Total of line items</b>",d:"<b>"+usd(tot)+"</b>"}})}`;
@@ -685,8 +686,9 @@ PAGES.documents = function(){
 
 PAGES.issues = function(){
   return head("Open Items & Data Conflicts","Figures the source documents disagree on, and what resolves each. Resolve before publishing figures to partners or the City.") +
-  table([{h:"Topic",k:"a"},{h:"What the documents say",k:"b"},{h:"Register",k:"c"},{h:"How to resolve",k:"d"}], B.conflicts.map(x=>({a:x[0],b:x[1],c:x[2],d:x[3]})), {title:"Conflicts", id:"iss"}) + `
-  <div class="card"><h3>Spec open items (SRS §7)</h3><ul><li>Document the remaining signed-in screens of the existing AI Studio app for v1.1.</li><li>Confirm residential baseline: 2,150 on-site units vs. ~2,500 (restated in the Dec 6 Scope of Work).</li><li>Confirm site area: 106 vs. 108 gross acres (survey says 105.19; Dec 6 Scope of Work still says ~108).</li><li>Decide production hosting beyond Google AI Studio (custom domain, backups, audit logging).</li></ul></div>`;
+  table([{h:"Topic",k:"a"},{h:"What the documents say",k:"b"},{h:"Register",k:"c"},{h:"How to resolve",k:"d"}], B.conflicts.map(x=>({a:x[0],b:x[1],c:x[2],d:x[3]})), {title:"Open conflicts", id:"iss"}) +
+  table([{h:"Topic",k:"a"},{h:"Decision",k:"b"},{h:"Register",k:"c",raw:1},{h:"What was wrong",k:"d"}], (B.resolved||[]).map(x=>({a:x[0],b:x[1],c:tag(x[2].split(/, /)),d:x[3]})), {title:"Resolved by Legacy (Dec 21 2026)", id:"res"}) + `
+  <div class="card"><h3>Spec open items (SRS §7)</h3><ul><li>Document the remaining signed-in screens of the existing AI Studio app for v1.1.</li><li>Confirm residential baseline: 2,150 on-site units vs. ~2,500 (restated in the Dec 6 Scope of Work).</li><li>Site area settled at 105.19 gross acres (Legacy, Dec 21). The Dec 6 Scope of Work's ~108 ac should be updated to match.</li><li>Decide production hosting beyond Google AI Studio (custom domain, backups, audit logging).</li></ul></div>`;
 };
 
 PAGES.admin = function(){

@@ -13,7 +13,7 @@ window.HT_BASE = {
     // id, label, value, unit, source_doc, model, as_of, status, owner
     ["A-001","Surveyed gross site area",105.19,"gross ac","MASTER","ALTA survey (per Document Control)","2026-11-26","VERIFIED PROJECT FACT","Legacy PM"],
     ["A-002","Acquisition reference site area",106.0,"gross ac","MASTER","Acquisition reference","2026-11-26","HISTORICAL / SUPERSEDED","Legacy PM"],
-    ["A-003","County APN inventory area (9 APNs)",103.33,"gross ac","APN","APN & Zoning Summary","2026-11-26","REQUIRES VALIDATION","Legacy PM"],
+    ["A-003","County APN summary area (9 APNs) — wrong, superseded by 105.19 ac survey",103.33,"gross ac","APN","APN & Zoning Summary","2026-11-26","HISTORICAL / SUPERSEDED","Legacy PM"],
     ["A-004","RFP planning-basis site area (Aug 2026)",108,"gross ac","RFP","Aug 2026 reference program","2026-08-14","HISTORICAL / SUPERSEDED","Hoffman"],
     ["A-005","Civil net envelope (high)",90.5,"net ac","MASTER","10-parcel civil master","2026-11-26","CURRENT OWNERSHIP INPUT","Civil engineer"],
     ["A-006","Net saleable development acres",59.0,"net ac","MASTER","Part III disposition model","2026-11-26","OWNERSHIP ASSUMPTION","Legacy"],
@@ -42,8 +42,9 @@ window.HT_BASE = {
     ["A-060","Conservative blended land price",23.25,"$/net SF","MASTER","Table 3.1","2026-11-26","MARKET ASSUMPTION","Hoffman"],
     ["A-061","Base blended land price",28.25,"$/net SF","MASTER","Table 3.1","2026-11-26","MARKET ASSUMPTION","Hoffman"],
     ["A-062","Optimistic blended land price",34.50,"$/net SF","MASTER","Table 3.1","2026-11-26","MARKET ASSUMPTION","Hoffman"],
-    ["A-070","Infrastructure register gross (stated)",43350000,"$","MASTER","Table 3.4 heading","2026-11-26","REQUIRES VALIDATION","Civil engineer"],
-    ["A-071","Infrastructure register total (stated elsewhere)",39600000,"$","MASTER","Module inventory / Q3.1","2026-11-26","REQUIRES VALIDATION","Civil engineer"]
+    ["A-070","Infrastructure register gross (stated) — superseded by A-072",43350000,"$","MASTER","Table 3.4 heading","2026-11-26","HISTORICAL / SUPERSEDED","Civil engineer"],
+    ["A-071","Infrastructure register total (stated elsewhere) — superseded by A-072",39600000,"$","MASTER","Module inventory / Q3.1","2026-11-26","HISTORICAL / SUPERSEDED","Civil engineer"],
+    ["A-072","Infrastructure total, adopted (sum of 16 register line items)",46150000,"$","MASTER","Table 3.4 line items; adopted by Legacy Dec 21 2026","2026-12-21","CURRENT OWNERSHIP INPUT","Legacy"]
   ],
 
   // Commercial Intelligence categories (FR-15). SF / rent values are not given in the SRS.
@@ -137,13 +138,16 @@ window.HT_BASE = {
   },
   numericFields:["sf","units","keys","acres","rent","rlv_per_acre","year","value","lat","long","occupancy","absorption","adr","revpar","net_acres","price_floor","rlv"],
 
+  // settled by Legacy (Balaram), Dec 21 2026: [topic, decision, register, what was wrong]
+  resolved: [
+    ["Site area","105.19 gross acres (ALTA survey, 10 APNs) is the site area everywhere","A-001","The 103.33 ac county APN summary figure was wrong and is no longer used (A-003 superseded)"],
+    ["Parcel count","10 APNs, including 360-350-023 (1.86 ac, south entrance gateway / buffer)","A-001","The county summary left out APN 023"],
+    ["Infrastructure total","$46.15M, the sum of the 16 register line items","A-072","The $43.35M table heading and $39.6M elsewhere were wrong (A-070, A-071 superseded). Phase split still comes from the civil OPCC"]
+  ],
   conflicts: [
-    ["Site area","103.33 ac (county APN summary, 9 APNs) · 105.19 ac (survey, 10 APNs) · ~106 ac (acquisition) · 108 ac (Aug 2026 RFP basis)","A-001…A-004","Confirm with ALTA survey; adopt 105.19 as working basis"],
-    ["Parcel count","APN summary lists 9 APNs; master spec adds 360-350-023 (1.86 ac)","—","Confirm 023 is owned and in the planning area"],
     ["Residential units","2,150 on-site (platform) · ~2,500 (RFP hypothesis) · up to 1,000 (advisory CEQA envelope)","A-040…A-042","Consultant Task 2 to test 1,500 / 2,000 / 2,500"],
     ["Zoning","County summary: LDR / EDC · master spec: EDC-CC, LDR-2, RR5","—","City zoning verification letter"],
     ["Retail GLA","KPI 267,195 SF vs. category total 242,389 SF (Δ 24,806 SF), no explanation in source","A-020, A-021","Ground Review to explain the difference (FR-19)"],
-    ["Infrastructure total","Line items sum to $46.15M · Table 3.4 heading $43.35M · elsewhere $39.6M","A-070, A-071","Civil engineer OPCC reconciliation"],
     ["User roles","SRS: 5 roles (Admin, Analyst, Consultant, Partner viewer, City viewer) · master spec: 2 roles (ADMIN, USER)","—","This build follows the SRS 5-role model"]
   ]
 };
