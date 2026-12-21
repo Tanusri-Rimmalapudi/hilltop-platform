@@ -283,12 +283,14 @@ const NAV = [
   ["Data",[["assumptions","Assumptions Register"],["data","Data Import"],["documents","Document Library"]]],
   ["Admin",[["admin","Users & Audit Log",2]]]
 ];
+const ANSWERS_PDF="https://tanusri-rimmalapudi.github.io/hilltop-platform/docs/HillTOP_Legacy_Strategy_Answers.pdf";
 function boot(){
   document.body.className="";
   const r = role();
   $("#app").innerHTML = `<aside id="side"><div class="brand"><b>HILLTOP</b> DISTRICT<small>Market Intelligence &amp; Development Strategy</small></div>
   <nav>${NAV.map(([g,items])=>{ const vis=items.filter(i=>!(i[2]===1&&!CAN.pricing(r))&&!(i[2]===2&&!CAN.users(r)));
-    return vis.length?`<div class="ng">${g}</div>`+vis.map(i=>`<a href="#${i[0]}" data-r="${i[0]}">${i[1]}</a>`).join(""):"" }).join("")}</nav>
+    return vis.length?`<div class="ng">${g}</div>`+vis.map(i=>`<a href="#${i[0]}" data-r="${i[0]}">${i[1]}</a>`).join(""):"" }).join("")}
+  <div class="ng">Downloads</div><a href="${ANSWERS_PDF}" target="_blank" rel="noopener" download>Legacy strategy answers (PDF)</a></nav>
   <div class="who"><div>${esc(S.session.email)}</div><span class="badge">${ROLES[r].label}</span>
   ${r==="admin"?`<label class="sm">View as <select id="viewas">${Object.keys(ROLES).map(k=>`<option value="${k}" ${k===r?"selected":""}>${ROLES[k].label}</option>`).join("")}</select></label>`:""}
   ${OPEN_ACCESS?`<div class="fine">Open access: no sign-in needed</div>`:`<button class="btn sm ghost" id="out">Sign out</button>`}</div></aside>
